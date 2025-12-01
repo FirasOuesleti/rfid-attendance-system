@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  createdAt    DateTime @default(now())
+
+  student Student?
+  teacher Teacher?
+}
+
+model Student {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @unique
+  user           User      @relation(fields: [userId], references: [id])
+  rfidUid        String    @unique
+  fullName       String
+  department     String?
+  level          String?
+  enrollmentDate DateTime?
+
+  attendance Attendance[]
+  reports    AttendanceReport[]
+}
+
+model Teacher {
+  id            Int       @id @default(autoincrement())
+  userId        Int       @unique
+  user          User      @relation(fields: [userId], references: [id])
+  fullName      String
+  department    String?
+  specialization String?
+
+  modules Module[]
+}
+
+model Module {
+  id         Int       @id @default(autoincrement())
+  name       String
+  teacherId  Int?
+  teacher    Teacher?  @relation(fields: [teacherId], references: [id])
+  department String?
+  semester   String?
+
+  courses Course[]
+}
+
+model Course {
+  id        Int       @id @default(autoincrement())
+  moduleId  Int
+  module    Module    @relation(fields: [moduleId], references: [id])
+  date      DateTime
+  startTime DateTime
+  endTime   DateTime
+  room      String?
+
+  attendance Attendance[]
+}
+
+model Attendance {
+  id                  Int              @id @default(autoincrement())
+  studentId           Int
+  courseId            Int
+  student             Student          @relation(fields: [studentId], references: [id])
+  course              Course           @relation(fields: [courseId], references: [id])
+  timestamp           DateTime         @default(now())
+  status              AttendanceStatus @default(PRESENT)
+  justified           Boolean          @default(false)
+  justificationReason String?
+
+  @@unique([studentId, courseId])
+}
+
+model AttendanceReport {
+  id           Int       @id @default(autoincrement())
+  studentId    Int
+  student      Student   @relation(fields: [studentId], references: [id])
+  reportStart  DateTime?
+  reportEnd    DateTime?
+  totalClasses Int?
+  presentCount Int?
+  absentCount  Int?
+  absenceRate  Float?
+}
